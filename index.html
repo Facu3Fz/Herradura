@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herradura: nivel del río</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0d1b2a;color:#eef}
+header,section,footer{padding:12px 14px;max-width:760px;margin:auto}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.05rem;margin:8px 0}
+#map{position:relative;height:65vh;width:100%;background:#9fd3f0;touch-action:none;overflow:hidden}
+#map canvas{display:block}
+#carga{position:absolute;top:45%;left:10px;right:10px;text-align:center;color:#000;pointer-events:none}
+#sello{position:absolute;top:8px;left:8px;right:8px;background:#b00020e6;color:#fff;font-weight:700;text-align:center;border-radius:8px;padding:6px;font-size:.85rem;pointer-events:none}
+#controles{padding:8px 14px;background:#132a42}
+#controles input{height:36px;width:100%}
+#metros{font-size:2rem;font-weight:700;color:#4cc9f0}
+button{font-size:1rem;padding:8px 14px;border:0;border-radius:6px;background:#4cc9f0;color:#000;margin:2px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #345;padding:6px;text-align:left}
+a{color:#90e0ef}
+.chip{display:inline-block;border-radius:6px;padding:3px 8px;margin:2px;font-size:.8rem;color:#000}
+.maplibregl-popup-content{color:#000}
+#pestanas{display:flex;gap:6px;padding:0 10px 8px}
+#pestanas button{flex:1;background:#27425f;color:#fff}
+#pestanas button.activa{background:#4cc9f0;color:#000}
+#sat{height:75vh;width:100%}
+[hidden]{display:none!important}
+#urgente{background:#b00020;color:#fff;margin-bottom:8px}
+#urgente a{color:#fff;font-weight:700}
+figure{margin:0 0 14px}figure img{width:100%;border-radius:8px;display:block}figcaption{font-size:.85rem;padding-top:4px}
+#map canvas{width:100%;height:100%}
+.zoom{position:absolute;right:8px;bottom:8px;z-index:3}
+</style>
+</head>
+<body>
+<header>
+  <h1>Herradura, Formosa: nivel del río Paraguay</h1>
+  <small id="act"></small>
+</header>
+<script>
+let sat;
+function ver(satelite) {
+  document.getElementById("vistaSat").hidden = !satelite;
+  document.getElementById("vistaMaq").hidden = satelite;
+  document.getElementById("bSat").classList.toggle("activa", satelite);
+  document.getElementById("bMaq").classList.toggle("activa", !satelite);
+  if (!satelite) return window.dispatchEvent(new Event("resize"));
+  if (sat) return sat.resize();
+  const css = document.createElement("link"); css.rel = "stylesheet";
+  css.href = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+  const js = document.createElement("script");
+  js.src = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+  const fallo = () => { document.getElementById("sat").textContent = "No se pudo cargar la vista satelital. Probá de nuevo recargando la página."; };
+  js.onerror = fallo;
+  js.onload = () => { try {
+    sat = new maplibregl.Map({ container: "sat", center: [-58.3105, -26.4880], zoom: 14, cooperativeGestures: false,
+      style: { version: 8, sources: { s: { type: "raster", tileSize: 256, maxzoom: 17, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
+        layers: [{ id: "s", type: "raster", source: "s" }] } });
+    sat.addControl(new maplibregl.NavigationControl());
+    [[-58.31098, -26.48561, "Municipalidad"], [-58.30943, -26.48301, "Puente sobre el riacho Salado"],
+     [-58.29652, -26.50620, "Camping Provincial del Timbó"], [-58.28422, -26.51249, "Playa de Herradura"]]
+      .forEach(([x, y, t]) => new maplibregl.Marker().setLngLat([x, y]).setPopup(new maplibregl.Popup().setText(t)).addTo(sat));
+  } catch (e) { fallo(); } };
+  document.head.append(css, js);
+}
+</script>
+<section id="urgente">
+  <b>⚠️ URGENTE (27/12): cedió parte de la barrera del barrio 8 de Diciembre y está entrando agua.</b><br>
+  El Comando de Emergencia Hídrica pide a quienes viven cerca de la barrera que protejan ya su integridad y sus bienes, y que sigan solo los canales oficiales.
+  <a href="https://elmonterizo.com/la-defensa-del-barrio-8-de-diciembre-cedio-y-el-agua-ya-entra-a-herradura">Ver nota (10:42)</a>.
+  Si hay peligro, salí y llamá al <a href="tel:911">911</a>. Municipalidad: <a href="tel:+5493704499039">+54 9 370 449-9039</a>.
+</section>
+<div id="pestanas">
+  <button id="bMaq" class="activa" onclick="ver(false)">🏘️ Maqueta con agua</button>
+  <button id="bSat" onclick="ver(true)">🛰️ Vista satelital</button>
+</div>
+<div id="vistaSat" hidden>
+  <div id="sat"></div>
+  <section><small>Foto satelital de archivo (no es de hoy y no muestra la crecida actual).</small></section>
+</div>
+<div id="vistaMaq">
+<div id="map"><div id="sello">SIMULACIÓN: calles aproximadas, alturas y casas inventadas. NO muestra qué está inundado</div><canvas id="lienzo"></canvas><div class="zoom"><button id="izq" aria-label="Girar">⟲</button><button id="mas">+</button><button id="menos">−</button></div></div>
+<div id="controles">
+  <label for="agua"><b>Subí o bajá el agua (metros de maqueta):</b></label>
+  <div class="big" id="metros"></div><div id="estado"></div>
+  <input type="range" id="agua" min="-0.4" max="3.8" step="0.1" value="0">
+  <button data-n="0">Normal</button><button data-n="1.5">Crecida</button><button data-n="3">Muy alta</button>
+  <div><small>La línea amarilla marca hasta dónde llega el agua en la simulación. No son metros del río ni de tu calle.</small></div>
+  <div><small>Deslizá de costado sobre la maqueta para girarla. Usá + y − para acercar.</small></div>
+</div>
+</div>
+<section>
+  <h2>El agua sigue subiendo</h2>
+  <table><tbody>
+    <tr><td>Sáb. 26, 18 h</td><td><b>10,14 m</b></td></tr>
+    <tr><td>Dom. 27, 9 h</td><td><b>10,20 m</b></td></tr>
+    <tr><td>Dom. 27, 15 h</td><td><b>10,24 m</b> (a 49 cm del récord de 1983)</td></tr>
+  </tbody></table>
+  <p><small>Puerto Formosa. Fuente: Prefectura Naval, según <a href="https://neahoy.com/2026/12/27/el-rio-paraguay-alcanzo-los-1024-metros-en-formosa-y-refuerzan-las-defensas-en-distintos-barrios/">NEA Hoy</a> y <a href="https://www.elcomercial.com.ar/59661-el-rio-paraguay-llego-a-los-1014-metros-y-mantiene-en-alerta-a-numerosos-barrios-de-formosa">El Comercial</a>.</small></p>
+  <h2>Puente de Herradura y calles</h2>
+  <figure><img alt="Vehículos y personal de seguridad en el puente" src="data:image/jpeg;base64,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
