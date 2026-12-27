@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herradura: nivel del río</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0d1b2a;color:#eef}
+header,section,footer{padding:12px 14px;max-width:760px;margin:auto}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.05rem;margin:8px 0}
+#map{position:relative;height:65vh;width:100%;background:#9fd3f0;touch-action:none;overflow:hidden}
+#map canvas{display:block}
+#carga{position:absolute;top:45%;left:10px;right:10px;text-align:center;color:#000;pointer-events:none}
+#sello{position:absolute;top:8px;left:8px;right:8px;background:#b00020e6;color:#fff;font-weight:700;text-align:center;border-radius:8px;padding:6px;font-size:.85rem;pointer-events:none}
+#controles{padding:8px 14px;background:#132a42}
+#controles input{height:36px;width:100%}
+#metros{font-size:2rem;font-weight:700;color:#4cc9f0}
+button{font-size:1rem;padding:8px 14px;border:0;border-radius:6px;background:#4cc9f0;color:#000;margin:2px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #345;padding:6px;text-align:left}
+a{color:#90e0ef}
+.chip{display:inline-block;border-radius:6px;padding:3px 8px;margin:2px;font-size:.8rem;color:#000}
+.maplibregl-popup-content{color:#000}
+#pestanas{display:flex;gap:6px;padding:0 10px 8px}
+#pestanas button{flex:1;background:#27425f;color:#fff}
+#pestanas button.activa{background:#4cc9f0;color:#000}
+#sat{height:75vh;width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Herradura, Formosa: nivel del río Paraguay</h1>
+  <small id="act"></small>
+</header>
+<script>
+let sat;
+function ver(satelite) {
+  document.getElementById("vistaSat").hidden = !satelite;
+  document.getElementById("vistaMaq").hidden = satelite;
+  document.getElementById("bSat").classList.toggle("activa", satelite);
+  document.getElementById("bMaq").classList.toggle("activa", !satelite);
+  if (!satelite) return window.dispatchEvent(new Event("resize"));
+  if (sat) return sat.resize();
+  const css = document.createElement("link"); css.rel = "stylesheet";
+  css.href = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+  const js = document.createElement("script");
+  js.src = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+  const fallo = () => { document.getElementById("sat").textContent = "No se pudo cargar la vista satelital. Probá de nuevo recargando la página."; };
+  js.onerror = fallo;
+  js.onload = () => { try {
+    sat = new maplibregl.Map({ container: "sat", center: [-58.3105, -26.4880], zoom: 14, cooperativeGestures: false,
+      style: { version: 8, sources: { s: { type: "raster", tileSize: 256, maxzoom: 17, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
+        layers: [{ id: "s", type: "raster", source: "s" }] } });
+    sat.addControl(new maplibregl.NavigationControl());
+    [[-58.31098, -26.48561, "Municipalidad"], [-58.30943, -26.48301, "Puente sobre el riacho Salado"],
+     [-58.29652, -26.50620, "Camping Provincial del Timbó"], [-58.28422, -26.51249, "Playa de Herradura"]]
+      .forEach(([x, y, t]) => new maplibregl.Marker().setLngLat([x, y]).setPopup(new maplibregl.Popup().setText(t)).addTo(sat));
+  } catch (e) { fallo(); } };
+  document.head.append(css, js);
+}
+</script>
+<div id="pestanas">
+  <button id="bMaq" class="activa" onclick="ver(false)">🏘️ Maqueta con agua</button>
+  <button id="bSat" onclick="ver(true)">🛰️ Vista satelital</button>
+</div>
+<div id="vistaSat" hidden>
+  <div id="sat"></div>
+  <section><small>Foto satelital de archivo (no es de hoy y no muestra la crecida actual).</small></section>
+</div>
+<div id="vistaMaq">
+<div id="map"><div id="sello">SIMULACIÓN: calles aproximadas, alturas y casas inventadas. NO muestra qué está inundado</div><p id="carga">Cargando maqueta…</p></div>
+<div id="controles">
+  <label for="agua"><b>Subí o bajá el agua (metros de maqueta):</b></label>
+  <div class="big" id="metros"></div><div id="estado"></div>
+  <input type="range" id="agua" min="-0.4" max="3.8" step="0.1" value="0">
+  <button data-n="0">Normal</button><button data-n="1.5">Crecida</button><button data-n="3">Muy alta</button>
+  <div><small>La línea amarilla marca hasta dónde llega el agua en la simulación. No son metros del río ni de tu calle.</small></div>
+  <div><small>Girá con un dedo; acercá o mové con dos.</small></div>
+</div>
+</div>
+<section>
+  <h2>Dato real: río en el Puerto Formosa</h2>
+  <div class="big" id="nivel"></div>
+  <div id="detalle"></div>
+  <p class="aviso">La barra de la maqueta no equivale a metros del río. La altura real se mide en el Puerto Formosa, no en las calles de Herradura. Ante una emergencia, seguí las indicaciones del municipio y Defensa Civil.</p>
+  <h2>Registro diario (Puerto Formosa)</h2>
+  <table><thead><tr><th>Fecha</th><th>Altura</th><th>Subió</th></tr></thead><tbody id="tabla"></tbody></table>
+  <h2>Herradura, según el intendente (23/12)</h2>
+  <ul>
+    <li>Unas 250 personas evacuadas (la cifra seguía cambiando).</li>
+    <li>Riacho Salado: 3,80 m a las 7 h; los riachos subían unos 22 cm por día.</li>
+    <li>La barrera de contención tenía un margen aproximado de 70 cm. <b>Es un dato del 23/12, puede haber cambiado.</b></li>
+  </ul>
+  <h2>Formosa capital y Herradura: el mismo río</h2>
+  <p>Herradura está a unos 41 km al sur de la capital. La altura de esta página se mide en el Puerto Formosa, sobre el río Paraguay.</p>
+  <ul>
+    <li><b>Pronóstico (25/12):</b> según el INA, el río podría superar los 10,50 m hacia fines de diciembre, con un margen de error de más de 30 cm (<a href="https://www.a24.com/actualidad/alerta-la-crecida-del-rio-paraguay-formosa-supero-un-record-historico-y-hay-mas-familias-evacuadas-n1629608">A24</a>).</li>
+    <li>En la capital había 1.278 familias evacuadas por los operativos oficiales, sin contar autoevacuados (<a href="https://www.eldiariodecarlospaz.com.ar/sucesos/2026/12/25/inundaciones-en-formosa-miles-de-familias-debieron-abandonar-sus-viviendas-267290.html">dato municipal, 25/12</a>).</li>
+    <li>El intendente de Herradura comparó la emergencia con la de 2019 (unos 9,40 m en el puerto) y señaló que esa marca ya se superó (<a href="https://www.elcomercial.com.ar/59605-herradura-ya-tiene-250-evacuados-y-se-prepara-para-una-inundacion-similar-a-la-de-2019">El Comercial, 23/12</a>).</li>
+  </ul>
+  <h2>Asistencia</h2>
+  <ul>
+    <li>19/12: el intendente informó más de 100 familias evacuadas (<a href="https://agenfor.com.ar/2026/12/heizenreder-aseguro-que-las-personas-damnificadas-por-el-agua-estan-siendo-asistidas-por-el-gobierno-de-formosa/">AGENFOR, con foto</a>).</li>
+    <li>22 y 23/12: el Gobierno provincial entregó módulos alimentarios a evacuados y familias resguardadas, y anunció nuevas entregas (<a href="https://agenfor.com.ar/2026/12/herradura-el-gobierno-brinda-asistencia-a-familias-afectadas-por-la-emergencia-hidrica/">AGENFOR</a>).</li>
+    <li>Municipalidad: Av. San Martín 263, <a href="tel:+5493704499039">+54 9 370 449-9039</a>. Emergencias: 911.</li>
+  </ul>
+  <h2>Sobre Herradura</h2>
+  <ul>
+    <li>Está a unos 41 km al sur de la ciudad de Formosa.</li>
+    <li>Sus orígenes se remontan a una misión jesuítica fundada en 1763. La fecha de fundación por decreto es el 25 de mayo de 1899.</li>
+    <li>2.660 habitantes según el censo 2010.</li>
+    <li>Conocida por la laguna, la pesca y la Fiesta Nacional de la Corvina de Río.</li>
+  </ul>
+  <p>Más información y fotos: <a href="https://www.herradura.gob.ar/">Municipalidad</a> · <a href="https://turismo.herradura.gob.ar/">Turismo de Herradura</a> · <a href="https://www.formosahermosa.gob.ar/circuito-formosa-y-herradura/herradura/">Formosa Hermosa</a> · <a href="https://es.wikipedia.org/wiki/Herradura_(Formosa)">Wikipedia</a></p>
+  <h2>Verificá antes de compartir</h2>
+  <ul>
+    <li><a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/">Prefectura Naval: altura de los ríos</a></li>
+    <li><a href="https://www.elcomercial.com.ar/59605-herradura-ya-tiene-250-evacuados-y-se-prepara-para-una-inundacion-similar-a-la-de-2019">El Comercial: situación en Herradura (23/12)</a></li>
+    <li><a href="https://news.agrofy.com.ar/altura-de-los-rios/puerto-formosa">Agrofy (INA / Prefectura): valores diarios</a></li>
+    <li><a href="https://browser.dataspace.copernicus.eu/">Copernicus: imágenes satelitales recientes</a></li>
+  </ul>
+</section>
+<footer><small>Página vecinal, no oficial.</small></footer>
+
+<script>
+/* ===== ACTUALIZAR ACÁ: agregá una línea por día ["AAAA-MM-DD", altura] ===== */
+const DATOS = [
+  ["2026-12-21", 9.06],
+  ["2026-12-22", 9.30],
+  ["2026-12-23", 9.54],
+  ["2026-12-24", 9.76],
+  ["2026-12-25", 9.94],
+  ["2026-12-26", 10.11],
+  ["2026-12-27", 10.20]
+];
+const ACTUALIZADO = "Último dato: 27/12/2026 a las 9:00 (Prefectura Naval)";
+/* ========================================================================== */
+
+const fmt = n => n.toFixed(2).replace(".", ",") + " m";
+const fecha = f => f.split("-").reverse().slice(0, 2).join("/");
+document.getElementById("act").textContent = ACTUALIZADO;
+document.getElementById("tabla").innerHTML = DATOS.map((d, i) =>
+  `<tr><td>${fecha(d[0])}</td><td>${fmt(d[1])}</td><td>${i ? "+" + Math.round((d[1] - DATOS[i-1][1]) * 100) + " cm" : "-"}</td></tr>`
+).reverse().join("");
+const [uf, um] = DATOS[DATOS.length - 1];
+document.getElementById("nivel").textContent = fmt(um);
+document.getElementById("detalle").textContent = `El ${fecha(uf)}: ${fmt(um - 8.30)} sobre el nivel de evacuación (8,30 m) y ${fmt(10.73 - um)} por debajo del récord de 1983. Desde el ${fecha(DATOS[0][0])} subió ${fmt(um - DATOS[0][1])}.`;
+</script>
+<script>
+(()=>{/**
+ * @license
+ * Copyright 2010-2023 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */var zn={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},kn={ROTATE:0,PAN:1,DOLLY_PAN:2,DOLLY_ROTATE:3},Gc=0,ka=1,Wc=2;var pc=1,Xc=2,nn=3,Sn=0,Te=1,Ue=2;var yn=0,hi=1,Ha=2,Va=3,Ga=4,qc=5,Pn=100,Yc=101,Zc=102,Wa=103,Xa=104,Jc=200,Kc=201,$c=202,jc=203,Vr=204,Gr=205,Qc=206,tl=207,el=208,nl=209,il=210,sl=211,rl=212,al=213,ol=214,cl=0,ll=1,hl=2,Ms=3,ul=4,dl=5,fl=6,pl=7,tr=0,ml=1,gl=2,vn=0,_l=1,xl=2,yl=3,vl=4,Ml=5,Sl=6;var mc=300,fi=301,pi=302,Wr=303,Xr=304,er=306,qr=1e3,He=1001,Yr=1002,be=1003,qa=1004;var ur=1005;var De=1006,bl=1007;var Oi=1008;var Mn=1009,El=1010,Tl=1011,wa=1012,gc=1013,gn=1014,_n=1015,Fi=1016,_c=1017,xc=1018,Dn=1020,wl=1021,Ve=1023,Al=1024,Rl=1025,Un=1026,mi=1027,Cl=1028,yc=1029,Pl=1030,vc=1031,Mc=1033,dr=33776,fr=33777,pr=33778,mr=33779,Ya=35840,Za=35841,Ja=35842,Ka=35843,Sc=36196,$a=37492,ja=37496,Qa=37808,to=37809,eo=37810,no=37811,io=37812,so=37813,ro=37814,ao=37815,oo=37816,co=37817,lo=37818,ho=37819,uo=37820,fo=37821,gr=36492,po=36494,mo=36495,Ll=36283,go=36284,_o=36285,xo=36286;var Ss=2300,bs=2301,_r=2302,yo=2400,vo=2401,Mo=2402;var bc=3e3,Nn=3001,Il=3200,Dl=3201,Aa=0,Ul=1,Ne="",pe="srgb",an="srgb-linear",Ra="display-p3",nr="display-p3-linear",Es="linear",jt="srgb",Ts="rec709",ws="p3";var Hn=7680;var So=519,Nl=512,Ol=513,Fl=514,Ec=515,Bl=516,zl=517,kl=518,Hl=519,Zr=35044;var bo="300 es",Jr=1035,sn=2e3,As=2001,Ze=class{addEventListener(t,e){this._listeners===void 0&&(this._listeners={});let n=this._listeners;n[t]===void 0&&(n[t]=[]),n[t].indexOf(e)===-1&&n[t].push(e)}hasEventListener(t,e){if(this._listeners===void 0)return!1;let n=this._listeners;return n[t]!==void 0&&n[t].indexOf(e)!==-1}removeEventListener(t,e){if(this._listeners===void 0)return;let s=this._listeners[t];if(s!==void 0){let r=s.indexOf(e);r!==-1&&s.splice(r,1)}}dispatchEvent(t){if(this._listeners===void 0)return;let n=this._listeners[t.type];if(n!==void 0){t.target=this;let s=n.slice(0);for(let r=0,o=s.length;r<o;r++)s[r].call(this,t);t.target=null}}},ge=["00","01","02","03","04","05","06","07","08","09","0a","0b","0c","0d","0e","0f","10","11","12","13","14","15","16","17","18","19","1a","1b","1c","1d","1e","1f","20","21","22","23","24","25","26","27","28","29","2a","2b","2c","2d","2e","2f","30","31","32","33","34","35","36","37","38","39","3a","3b","3c","3d","3e","3f","40","41","42","43","44","45","46","47","48","49","4a","4b","4c","4d","4e","4f","50","51","52","53","54","55","56","57","58","59","5a","5b","5c","5d","5e","5f","60","61","62","63","64","65","66","67","68","69","6a","6b","6c","6d","6e","6f","70","71","72","73","74","75","76","77","78","79","7a","7b","7c","7d","7e","7f","80","81","82","83","84","85","86","87","88","89","8a","8b","8c","8d","8e","8f","90","91","92","93","94","95","96","97","98","99","9a","9b","9c","9d","9e","9f","a0","a1","a2","a3","a4","a5","a6","a7","a8","a9","aa","ab","ac","ad","ae","af","b0","b1","b2","b3","b4","b5","b6","b7","b8","b9","ba","bb","bc","bd","be","bf","c0","c1","c2","c3","c4","c5","c6","c7","c8","c9","ca","cb","cc","cd","ce","cf","d0","d1","d2","d3","d4","d5","d6","d7","d8","d9","da","db","dc","dd","de","df","e0","e1","e2","e3","e4","e5","e6","e7","e8","e9","ea","eb","ec","ed","ee","ef","f0","f1","f2","f3","f4","f5","f6","f7","f8","f9","fa","fb","fc","fd","fe","ff"],Eo=1234567,Ii=Math.PI/180,Bi=180/Math.PI;function rn(){let i=Math.random()*4294967295|0,t=Math.random()*4294967295|0,e=Math.random()*4294967295|0,n=Math.random()*4294967295|0;return(ge[i&255]+ge[i>>8&255]+ge[i>>16&255]+ge[i>>24&255]+"-"+ge[t&255]+ge[t>>8&255]+"-"+ge[t>>16&15|64]+ge[t>>24&255]+"-"+ge[e&63|128]+ge[e>>8&255]+"-"+ge[e>>16&255]+ge[e>>24&255]+ge[n&255]+ge[n>>8&255]+ge[n>>16&255]+ge[n>>24&255]).toLowerCase()}function xe(i,t,e){return Math.max(t,Math.min(e,i))}function Ca(i,t){return(i%t+t)%t}function Vl(i,t,e,n,s){return n+(i-t)*(s-n)/(e-t)}function Gl(i,t,e){return i!==t?(e-i)/(t-i):0}function Di(i,t,e){return(1-e)*i+e*t}function Wl(i,t,e,n){return Di(i,t,1-Math.exp(-e*n))}function Xl(i,t=1){return t-Math.abs(Ca(i,t*2)-t)}function ql(i,t,e){return i<=t?0:i>=e?1:(i=(i-t)/(e-t),i*i*(3-2*i))}function Yl(i,t,e){return i<=t?0:i>=e?1:(i=(i-t)/(e-t),i*i*i*(i*(i*6-15)+10))}function Zl(i,t){return i+Math.floor(Math.random()*(t-i+1))}function Jl(i,t){return i+Math.random()*(t-i)}function Kl(i){return i*(.5-Math.random())}function $l(i){i!==void 0&&(Eo=i);let t=Eo+=1831565813;return t=Math.imul(t^t>>>15,t|1),t^=t+Math.imul(t^t>>>7,t|61),((t^t>>>14)>>>0)/4294967296}function jl(i){return i*Ii}function Ql(i){return i*Bi}function Kr(i){return(i&i-1)===0&&i!==0}function th(i){return Math.pow(2,Math.ceil(Math.log(i)/Math.LN2))}function Rs(i){return Math.pow(2,Math.floor(Math.log(i)/Math.LN2))}function eh(i,t,e,n,s){let r=Math.cos,o=Math.sin,a=r(e/2),c=o(e/2),l=r((t+n)/2),h=o((t+n)/2),d=r((t-n)/2),f=o((t-n)/2),m=r((n-t)/2),x=o((n-t)/2);switch(s){case"XYX":i.set(a*h,c*d,c*f,a*l);break;case"YZY":i.set(c*f,a*h,c*d,a*l);break;case"ZXZ":i.set(c*d,c*f,a*h,a*l);break;case"XZX":i.set(a*h,c*x,c*m,a*l);break;case"YXY":i.set(c*m,a*h,c*x,a*l);break;case"ZYZ":i.set(c*x,c*m,a*h,a*l);break;default:console.warn("THREE.MathUtils: .setQuaternionFromProperEuler() encountered an unknown order: "+s)}}function Ye(i,t){switch(t.constructor){case Float32Array:return i;case Uint32Array:return i/4294967295;case Uint16Array:return i/65535;case Uint8Array:return i/255;case Int32Array:return Math.max(i/2147483647,-1);case Int16Array:return Math.max(i/32767,-1);case Int8Array:return Math.max(i/127,-1);default:throw new Error("Invalid component type.")}}function Jt(i,t){switch(t.constructor){case Float32Array:return i;case Uint32Array:return Math.round(i*4294967295);case Uint16Array:return Math.round(i*65535);case Uint8Array:return Math.round(i*255);case Int32Array:return Math.round(i*2147483647);case Int16Array:return Math.round(i*32767);case Int8Array:return Math.round(i*127);default:throw new Error("Invalid component type.")}}var ir={DEG2RAD:Ii,RAD2DEG:Bi,generateUUID:rn,clamp:xe,euclideanModulo:Ca,mapLinear:Vl,inverseLerp:Gl,lerp:Di,damp:Wl,pingpong:Xl,smoothstep:ql,smootherstep:Yl,randInt:Zl,randFloat:Jl,randFloatSpread:Kl,seededRandom:$l,degToRad:jl,radToDeg:Ql,isPowerOfTwo:Kr,ceilPowerOfTwo:th,floorPowerOfTwo:Rs,setQuaternionFromProperEuler:eh,normalize:Jt,denormalize:Ye},At=class i{constructor(t=0,e=0){i.prototype.isVector2=!0,this.x=t,this.y=e}get width(){return this.x}set width(t){this.x=t}get height(){return this.y}set height(t){this.y=t}set(t,e){return this.x=t,this.y=e,this}setScalar(t){return this.x=t,this.y=t,this}setX(t){return this.x=t,this}setY(t){return this.y=t,this}setComponent(t,e){switch(t){case 0:this.x=e;break;case 1:this.y=e;break;default:throw new Error("index is out of range: "+t)}return this}getComponent(t){switch(t){case 0:return this.x;case 1:return this.y;default:throw new Error("index is out of range: "+t)}}clone(){return new this.constructor(this.x,this.y)}copy(t){return this.x=t.x,this.y=t.y,this}add(t){return this.x+=t.x,this.y+=t.y,this}addScalar(t){return this.x+=t,this.y+=t,this}addVectors(t,e){return this.x=t.x+e.x,this.y=t.y+e.y,this}addScaledVector(t,e){return this.x+=t.x*e,this.y+=t.y*e,this}sub(t){return this.x-=t.x,this.y-=t.y,this}subScalar(t){return this.x-=t,this.y-=t,this}subVectors(t,e){return this.x=t.x-e.x,this.y=t.y-e.y,this}multiply(t){return this.x*=t.x,this.y*=t.y,this}multiplyScalar(t){return this.x*=t,this.y*=t,this}divide(t){return this.x/=t.x,this.y/=t.y,this}divideScalar(t){return this.multiplyScalar(1/t)}applyMatrix3(t){let e=this.x,n=this.y,s=t.elements;return this.x=s[0]*e+s[3]*n+s[6],this.y=s[1]*e+s[4]*n+s[7],this}min(t){return this.x=Math.min(this.x,t.x),this.y=Math.min(this.y,t.y),this}max(t){return this.x=Math.max(this.x,t.x),this.y=Math.max(this.y,t.y),this}clamp(t,e){return this.x=Math.max(t.x,Math.min(e.x,this.x)),this.y=Math.max(t.y,Math.min(e.y,this.y)),this}clampScalar(t,e){return this.x=Math.max(t,Math.min(e,this.x)),this.y=Math.max(t,Math.min(e,this.y)),this}clampLength(t,e){let n=this.length();return this.divideScalar(n||1).multiplyScalar(Math.max(t,Math.min(e,n)))}floor(){return this.x=Math.floor(this.x),this.y=Math.floor(this.y),this}ceil(){return this.x=Math.ceil(this.x),this.y=Math.ceil(this.y),this}round(){return this.x=Math.round(this.x),this.y=Math.round(this.y),this}roundToZero(){return this.x=Math.trunc(this.x),this.y=Math.trunc(this.y),this}negate(){return this.x=-this.x,this.y=-this.y,this}dot(t){return this.x*t.x+this.y*t.y}cross(t){return this.x*t.y-this.y*t.x}lengthSq(){return this.x*this.x+this.y*this.y}length(){return Math.sqrt(this.x*this.x+this.y*this.y)}manhattanLength(){return Math.abs(this.x)+Math.abs(this.y)}normalize(){return this.divideScalar(this.length()||1)}angle(){return Math.atan2(-this.y,-this.x)+Math.PI}angleTo(t){let e=Math.sqrt(this.lengthSq()*t.lengthSq());if(e===0)return Math.PI/2;let n=this.dot(t)/e;return Math.acos(xe(n,-1,1))}distanceTo(t){return Math.sqrt(this.distanceToSquared(t))}distanceToSquared(t){let e=this.x-t.x,n=this.y-t.y;return e*e+n*n}manhattanDistanceTo(t){return Math.abs(this.x-t.x)+Math.abs(this.y-t.y)}setLength(t){return this.normalize().multiplyScalar(t)}lerp(t,e){return this.x+=(t.x-this.x)*e,this.y+=(t.y-this.y)*e,this}lerpVectors(t,e,n){return this.x=t.x+(e.x-t.x)*n,this.y=t.y+(e.y-t.y)*n,this}equals(t){return t.x===this.x&&t.y===this.y}fromArray(t,e=0){return this.x=t[e],this.y=t[e+1],this}toArray(t=[],e=0){return t[e]=this.x,t[e+1]=this.y,t}fromBufferAttribute(t,e){return this.x=t.getX(e),this.y=t.getY(e),this}rotateAround(t,e){let n=Math.cos(e),s=Math.sin(e),r=this.x-t.x,o=this.y-t.y;return this.x=r*n-o*s+t.x,this.y=r*s+o*n+t.y,this}random(){return this.x=Math.random(),this.y=Math.random(),this}*[Symbol.iterator](){yield this.x,yield this.y}},Wt=class i{constructor(t,e,n,s,r,o,a,c,l){i.prototype.isMatrix3=!0,this.elements=[1,0,0,0,1,0,0,0,1],t!==void 0&&this.set(t,e,n,s,r,o,a,c,l)}set(t,e,n,s,r,o,a,c,l){let h=this.elements;return h[0]=t,h[1]=s,h[2]=a,h[3]=e,h[4]=r,h[5]=c,h[6]=n,h[7]=o,h[8]=l,this}identity(){return this.set(1,0,0,0,1,0,0,0,1),this}copy(t){let e=this.eleme
