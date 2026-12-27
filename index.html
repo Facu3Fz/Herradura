@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herradura: nivel del río</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0d1b2a;color:#eef}
+header,section,footer{padding:12px 14px;max-width:760px;margin:auto}
+h1{font-size:1.3rem;margin:0}h2{font-size:1.05rem;margin:8px 0}
+#map{position:relative;height:65vh;width:100%;background:#9fd3f0;touch-action:none;overflow:hidden}
+#map canvas{display:block}
+#sello{position:absolute;top:8px;left:8px;right:8px;background:#b00020e6;color:#fff;font-weight:700;text-align:center;border-radius:8px;padding:6px;font-size:.85rem;pointer-events:none}
+#controles{padding:8px 14px;background:#132a42}
+#controles input{height:36px;width:100%}
+#metros{font-size:2rem;font-weight:700;color:#4cc9f0}
+button{font-size:1rem;padding:8px 14px;border:0;border-radius:6px;background:#4cc9f0;color:#000;margin:2px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #345;padding:6px;text-align:left}
+a{color:#90e0ef}
+.chip{display:inline-block;border-radius:6px;padding:3px 8px;margin:2px;font-size:.8rem;color:#000}
+.maplibregl-popup-content{color:#000}
+#pestanas{display:flex;gap:6px;padding:0 10px 8px}
+#pestanas button{flex:1;background:#27425f;color:#fff}
+#pestanas button.activa{background:#4cc9f0;color:#000}
+#sat{height:75vh;width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Herradura, Formosa: nivel del río Paraguay</h1>
+  <small id="act"></small>
+</header>
+<div id="pestanas">
+  <button id="bMaq" class="activa">🏘️ Maqueta con agua</button>
+  <button id="bSat">🛰️ Vista satelital</button>
+</div>
+<div id="vistaSat" hidden>
+  <div id="sat"></div>
+  <section><small>Foto satelital de archivo (no es de hoy y no muestra la crecida actual).</small></section>
+</div>
+<div id="vistaMaq">
+<div id="map"><div id="sello">SIMULACIÓN: calles aproximadas, alturas y casas inventadas. NO muestra qué está inundado</div></div>
+<div id="controles">
+  <label for="agua"><b>Subí o bajá el agua (metros de maqueta):</b></label>
+  <div class="big" id="metros"></div><div id="estado"></div>
+  <input type="range" id="agua" min="-0.4" max="3.8" step="0.1" value="0">
+  <button data-n="0">Normal</button><button data-n="1.5">Crecida</button><button data-n="3">Muy alta</button>
+  <div><small>La línea amarilla marca hasta dónde llega el agua en la simulación. No son metros del río ni de tu calle.</small></div>
+  <div><small>Girá con un dedo; acercá o mové con dos.</small></div>
+</div>
+</div>
+<section>
+  <h2>Dato real: río en el Puerto Formosa</h2>
+  <div class="big" id="nivel"></div>
+  <div id="detalle"></div>
+  <p class="aviso">La barra de la maqueta no equivale a metros del río. La altura real se mide en el Puerto Formosa, no en las calles de Herradura. Ante una emergencia, seguí las indicaciones del municipio y Defensa Civil.</p>
+  <h2>Registro diario (Puerto Formosa)</h2>
+  <table><thead><tr><th>Fecha</th><th>Altura</th><th>Subió</th></tr></thead><tbody id="tabla"></tbody></table>
+  <h2>Herradura, según el intendente (23/12)</h2>
+  <ul>
+    <li>Unas 250 personas evacuadas (la cifra seguía cambiando).</li>
+    <li>Riacho Salado: 3,80 m a las 7 h; los riachos subían unos 22 cm por día.</li>
+    <li>La barrera de contención tenía un margen aproximado de 70 cm. <b>Es un dato del 23/12, puede haber cambiado.</b></li>
+  </ul>
+  <h2>Formosa capital y Herradura: el mismo río</h2>
+  <p>Herradura está a unos 41 km al sur de la capital. La altura de esta página se mide en el Puerto Formosa, sobre el río Paraguay.</p>
+  <ul>
+    <li><b>Pronóstico (25/12):</b> según el INA, el río podría superar los 10,50 m hacia fines de diciembre, con un margen de error de más de 30 cm (<a href="https://www.a24.com/actualidad/alerta-la-crecida-del-rio-paraguay-formosa-supero-un-record-historico-y-hay-mas-familias-evacuadas-n1629608">A24</a>).</li>
+    <li>En la capital había 1.278 familias evacuadas por los operativos oficiales, sin contar autoevacuados (<a href="https://www.eldiariodecarlospaz.com.ar/sucesos/2026/12/25/inundaciones-en-formosa-miles-de-familias-debieron-abandonar-sus-viviendas-267290.html">dato municipal, 25/12</a>).</li>
+    <li>El intendente de Herradura comparó la emergencia con la de 2019 (unos 9,40 m en el puerto) y señaló que esa marca ya se superó (<a href="https://www.elcomercial.com.ar/59605-herradura-ya-tiene-250-evacuados-y-se-prepara-para-una-inundacion-similar-a-la-de-2019">El Comercial, 23/12</a>).</li>
+  </ul>
+  <h2>Asistencia</h2>
+  <ul>
+    <li>19/12: el intendente informó más de 100 familias evacuadas (<a href="https://agenfor.com.ar/2026/12/heizenreder-aseguro-que-las-personas-damnificadas-por-el-agua-estan-siendo-asistidas-por-el-gobierno-de-formosa/">AGENFOR, con foto</a>).</li>
+    <li>22 y 23/12: el Gobierno provincial entregó módulos alimentarios a evacuados y familias resguardadas, y anunció nuevas entregas (<a href="https://agenfor.com.ar/2026/12/herradura-el-gobierno-brinda-asistencia-a-familias-afectadas-por-la-emergencia-hidrica/">AGENFOR</a>).</li>
+    <li>Municipalidad: Av. San Martín 263, <a href="tel:+5493704499039">+54 9 370 449-9039</a>. Emergencias: 911.</li>
+  </ul>
+  <h2>Sobre Herradura</h2>
+  <ul>
+    <li>Está a unos 41 km al sur de la ciudad de Formosa.</li>
+    <li>Sus orígenes se remontan a una misión jesuítica fundada en 1763. La fecha de fundación por decreto es el 25 de mayo de 1899.</li>
+    <li>2.660 habitantes según el censo 2010.</li>
+    <li>Conocida por la laguna, la pesca y la Fiesta Nacional de la Corvina de Río.</li>
+  </ul>
+  <p>Más información y fotos: <a href="https://www.herradura.gob.ar/">Municipalidad</a> · <a href="https://turismo.herradura.gob.ar/">Turismo de Herradura</a> · <a href="https://www.formosahermosa.gob.ar/circuito-formosa-y-herradura/herradura/">Formosa Hermosa</a> · <a href="https://es.wikipedia.org/wiki/Herradura_(Formosa)">Wikipedia</a></p>
+  <h2>Verificá antes de compartir</h2>
+  <ul>
+    <li><a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/">Prefectura Naval: altura de los ríos</a></li>
+    <li><a href="https://www.elcomercial.com.ar/59605-herradura-ya-tiene-250-evacuados-y-se-prepara-para-una-inundacion-similar-a-la-de-2019">El Comercial: situación en Herradura (23/12)</a></li>
+    <li><a href="https://news.agrofy.com.ar/altura-de-los-rios/puerto-formosa">Agrofy (INA / Prefectura): valores diarios</a></li>
+    <li><a href="https://browser.dataspace.copernicus.eu/">Copernicus: imágenes satelitales recientes</a></li>
+  </ul>
+</section>
+<footer><small>Página vecinal, no oficial.</small></footer>
+
+<script>
+/* ===== ACTUALIZAR ACÁ: agregá una línea por día ["AAAA-MM-DD", altura] ===== */
+const DATOS = [
+  ["2026-12-21", 9.06],
+  ["2026-12-22", 9.30],
+  ["2026-12-23", 9.54],
+  ["2026-12-24", 9.76],
+  ["2026-12-25", 9.94],
+  ["2026-12-26", 10.11],
+  ["2026-12-27", 10.20]
+];
+const ACTUALIZADO = "Último dato: 27/12/2026 a las 9:00 (Prefectura Naval)";
+/* ========================================================================== */
+
+const fmt = n => n.toFixed(2).replace(".", ",") + " m";
+const fecha = f => f.split("-").reverse().slice(0, 2).join("/");
+document.getElementById("act").textContent = ACTUALIZADO;
+document.getElementById("tabla").innerHTML = DATOS.map((d, i) =>
+  `<tr><td>${fecha(d[0])}</td><td>${fmt(d[1])}</td><td>${i ? "+" + Math.round((d[1] - DATOS[i-1][1]) * 100) + " cm" : "-"}</td></tr>`
+).reverse().join("");
+const [uf, um] = DATOS[DATOS.length - 1];
+document.getElementById("nivel").textContent = fmt(um);
+document.getElementById("detalle").textContent = `El ${fecha(uf)}: ${fmt(um - 8.30)} sobre el nivel de evacuación (8,30 m) y ${fmt(10.73 - um)} por debajo del récord de 1983. Desde el ${fecha(DATOS[0][0])} subió ${fmt(um - DATOS[0][1])}.`;
+</script>
+<script type="module">
+const caja = document.getElementById("map");
+try {
+  const THREE = await import("three");
+  const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
+  const escena = new THREE.Scene();
+  escena.background = new THREE.Color("#9fd3f0");
+  const camara = new THREE.PerspectiveCamera(50, 1, 0.5, 600);
+  camara.position.set(8, 62, 66);
+  const render = new THREE.WebGLRenderer({ antialias: true });
+  render.setPixelRatio(Math.min(devicePixelRatio, 2));
+  caja.appendChild(render.domElement);
+  const control = new OrbitControls(camara, render.domElement);
+  control.maxPolarAngle = 1.35; control.minDistance = 20; control.maxDistance = 230; control.target.set(0, 0, 4);
+  escena.add(new THREE.HemisphereLight("#ffffff", "#54704a", 2.2));
+  const sol = new THREE.DirectionalLight("#fff4d6", 1.6); sol.position.set(30, 60, 20); escena.add(sol);
+
+  /* Trazado copiado a ojo de un mapa del pueblo. P(x,y) convierte puntos del dibujo a la maqueta. */
+  const P = (x, y) => [(x - 540) / 10, (y - 1150) / 10];
+  const linea = t => t.split(" ").map(p => P(...p.split(",").map(Number)));
+  const riachos = [
+    linea("-60,700 0,750 60,800 120,870 180,940 260,995 340,1025 400,1030 470,1015 540,1005 600,1008 680,1025 760,1040 820,1035 850,1000 845,955 815,908 770,882 700,878 640,895 590,885 565,855 568,790 563,722 590,690 660,672 720,690 775,722 820,780 880,862 930,920 980,937 1150,922"),
+    linea("1090,500 1055,570 1085,650 1100,720")
+  ];
+  const rutas = [linea("100,260 220,390 270,460 330,570 380,660 430,750 455,800 465,880 470,960 476,1035 492,1110 510,1180 530,1270 550,1330 556,1360 572,1420 590,1500 602,1565")];
+  const calles = [
+    "555,1355 700,1320 830,1298 870,1305 940,1335 1110,1400", "360,1295 200,1410 -20,1555", "440,1590 20,1880",
+    "810,1520 1015,1380", "420,712 700,565 1110,345", "455,830 390,855 360,890", "465,900 540,940 590,960",
+    "330,1310 240,1250 160,1225", "890,1295 915,1220 945,1140 990,1095 1000,1040 975,990", "945,1240 955,1170 935,1120 960,1075", "760,1060 705,1100 730,1160 735,1240 770,1285", "860,985 900,1005 1000,1020 1100,1000", "170,1800 260,1700 405,1612", "480,1640 520,1700 470,1780 480,1870"
+  ].map(linea);
+  function grilla(a, b, c, d, nu, nv) {
+    const q = (u, v) => { const m = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
+      return m(m(a, b, u), m(d, c, u), v); };
+    for (let i = 0; i <= nu; i++) calles.push([q(i / nu, 0), q(i / nu, 1)]);
+    for (let j = 0; j <= nv; j++) calles.push([q(0, j / nv), q(1, j / nv)]);
+    const manzanas = [];
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++)
+      manzanas.push([[.3, .3], [.7, .3], [.3, .7], [.7, .7]].map(([x, y]) => q((i + x) / nu, (j + y) / nv)));
+    return manzanas.flat();
+  }
+  const lotes = [
+    ...grilla(P(280,1112), P(625,1055), P(725,1285), P(345,1385), 7, 6),
+    ...grilla(P(345,1385), P(755,1292), P(838,1505), P(408,1612), 8, 5),
+    ...grilla(P(418,715), P(515,665), P(540,790), P(455,830), 3, 4)
+  ];
+
+  function distancia(x, z, lineas) {
+    let min = 1e9;
+    for (const l of lineas) for (let i = 1; i < l.length; i++) {
+      const [ax, az] = l[i-1], dx = l[i][0] - ax, dz = l[i][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      min = Math.min(min, Math.hypot(x - ax - t * dx, z - az - t * dz));
+    }
+    return min;
+  }
+  const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* Relieve INVENTADO: más bajo cerca del agua, algo más alto en el centro */
+  function alturaSuelo(x, z) {
+    const tierra = 1.1 + 2.3 * Math.exp(-((x - 1) ** 2 + (z - 22) ** 2) / 900) + 0.25 * Math.sin(x * 0.21) * Math.cos(z * 0.17);
+    return THREE.MathUtils.lerp(-2, tierra, suave(1.2, 7, distancia(x, z, riachos)));
+  }
+  const geo = new THREE.PlaneGeometry(120, 170, 140, 200); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, colores = [];
+  for (let i = 0; i < pos.count; i++) {
+    const h = alturaSuelo(pos.getX(i), pos.getZ(i)); pos.setY(i, h);
+    const c = new THREE.Color(h < 0.2 ? "#8a6f45" : h < 0.9 ? "#b59b62" : h < 2 ? "#6aa84f" : "#7dbb5a");
+    colores.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colores, 3)); geo.computeVertexNormals();
+  escena.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  function poner(g, c, x, y, z) { const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); escena.add(m); return m; }
+  const bloque = (w, h, d, c, x, y, z) => poner(new THREE.BoxGeometry(w, h, d), c, x, y, z);
+  let semilla = 7; const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+
+  /* Calles como cintas sobre el terreno; sobre el riacho pasan como puente */
+  function cinta(lineas, ancho, color, extra) {
+    const v = [];
+    for (const l of lineas) for (let i = 1; i < l.length; i++) {
+      const [ax, az] = l[i-1], [bx, bz] = l[i], largo = Math.hypot(bx - ax, bz - az), n = Math.ceil(largo / 1);
+      const ox = -(bz - az) / largo * ancho / 2, oz = (bx - ax) / largo * ancho / 2;
+      const q = k => { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = Math.max(alturaSuelo(x, z), 1) + extra;
+        return [[x + ox, y, z + oz], [x - ox, y, z - oz]]; };
+      for (let k = 0; k < n; k++) { const [a, b] = q(k), [c, d] = q(k + 1); v.push(...a, ...c, ...b, ...b, ...c, ...d); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+    escena.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })));
+  }
+  cinta(calles, 0.55, "#cbbd9f", 0.12);
+  cinta(rutas, 1.3, "#4a4a52", 0.2);
+
+  /* Casas y árboles (instanciados para que ande bien en el celular) */
+  const dummy = new THREE.Object3D();
+  function muchos(g, lista, colores) {
+    const m = new THREE.InstancedMesh(g, mat("#ffffff"), lista.length);
+    lista.forEach(([x, y, z, giro = 0], i) => {
+      dummy.position.set(x, y, z); dummy.rotation.set(0, giro, 0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, new THREE.Color(colores[(i * 7) % colores.length]));
+    });
+    escena.add(m);
+  }
+  const E = P(600, 1442);
+  const casas = lotes.filter(([x, z]) => azar() > 0.25 && distancia(x, z, riachos) > 2.5 && distancia(x, z, rutas) > 1.4 && Math.hypot(x - E[0], z - E[1]) > 4)
+    .map(([x, z]) => [x, alturaSuelo(x, z), z, 0.23]);
+  muchos(new THREE.BoxGeometry(1.1, 0.9, 1).translate(0, 0.45, 0), casas, ["#f4e1c1", "#e8a87c", "#f7f3e3", "#c9d8b6", "#f2c14e"]);
+  muchos(new THREE.ConeGeometry(0.85, 0.6, 4).rotateY(Math.PI / 4).translate(0, 1.2, 0), casas, ["#b5523b", "#8c8c94", "#a0522d", "#5b6c8f"]);
+  const arboles = [];
+  for (let i = 0; i < 1100; i++) {
+    const x = azar() * 116 - 58, z = azar() * 166 - 83;
+    if (distancia(x, z, riachos) < 2.8 || distancia(x, z, calles) < 1.6 || distancia(x, z, rutas) < 2 || Math.hypot(x - E[0], z - E[1]) < 5) continue;
+    arboles.push([x, alturaSuelo(x, z), z]);
+  }
+  muchos(new THREE.CylinderGeometry(0.1, 0.15, 0.8, 5).translate(0, 0.4, 0), arboles, ["#6b4a2b"]);
+  muchos(new THREE.IcosahedronGeometry(0.75, 0).translate(0, 1.3, 0), arboles, ["#2f7d32", "#3f8f3a", "#276b2c"]);
+
+  /* Estadio y carteles */
+  bloque(6, 0.3, 4.4, "#3d9b45", E[0], alturaSuelo(...E) + 0.15, E[1]).rotation.y = 0.23;
+  bloque(5, 0.8, 0.6, "#d9d9d9", E[0], alturaSuelo(...E) + 0.4, E[1] - 3);
+  function cartel(texto, [x, z]) {
+    const c = document.createElement("canvas"), k = c.getContext("2d");
+    k.font = "bold 34px sans-serif"; c.width = k.measureText(texto).width + 28; c.height = 52;
+    k.font = "bold 34px sans-serif"; k.fillStyle = "#0d1b2ad9"; k.fillRect(0, 0, c.width, 52);
+    k.fillStyle = "#fff"; k.fillText(texto, 14, 38);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+    sp.renderOrder = 10; sp.material.transparent = true; sp.scale.set(c.width / 20, 2.6, 1); sp.position.set(x, 8, z); escena.add(sp);
+    bloque(0.15, 6, 0.15, "#0d1b2a", x, 4.5, z);
+  }
+  cartel("Estadio Municipal", E);
+  cartel("Complejo La Florencia", P(750, 978));
+  cartel("Puente", P(475, 1015));
+  cartel("Ruta 1", P(330, 570));
+
+  const botes = [P(200, 950), P(680, 1025), P(567, 760), P(880, 862)].map(([x, z]) => {
+    const g = new THREE.Group();
+    const casco = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.8), mat("#d1495b"));
+    const cabina = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.6), mat("#ffffff")); cabina.position.y = 0.4;
+    g.add(casco, cabina); g.position.set(x, 0, z); escena.add(g); return g;
+  });
+
+  /* Agua */
+  const gAgua = new THREE.PlaneGeometry(120, 170, 60, 80); gAgua.rotateX(-Math.PI / 2);
+  const agua = new THREE.Mesh(gAgua, new THREE.MeshPhongMaterial({ color: "#2b7fc4", transparent: true, opacity: 0.6, shininess: 70 }));
+  escena.add(agua);
+
+  const barra = document.getElementById("agua"), estado = document.getElementById("estado");
+  let meta = 0, actual = 0, pintado = -99;
+  /* Orilla: línea amarilla donde el terreno cruza el nivel del agua */
+  const gLinea = new THREE.BufferGeometry(), indices = geo.index.array;
+  const linea_agua = new THREE.Mesh(gLinea, new THREE.MeshBasicMaterial({ color: "#ffe600", side: THREE.DoubleSide }));
+  linea_agua.frustumCulled = false; escena.add(linea_agua);
+  function orilla(nivel) {
+    const v = [], y = nivel + 0.1;
+    for (let i = 0; i < indices.length; i += 3) {
+      const corte = [];
+      for (let e = 0; e < 3; e++) {
+        const a = indices[i + e], b = indices[i + (e + 1) % 3], ha = pos.getY(a) - nivel, hb = pos.getY(b) - nivel;
+        if ((ha < 0) !== (hb < 0)) { const t = ha / (ha - hb);
+          corte.push([pos.getX(a) + (pos.getX(b) - pos.getX(a)) * t, pos.getZ(a) + (pos.getZ(b) - pos.getZ(a)) * t]); }
+      }
+      if (corte.length !== 2) continue;
+      const [[ax, az], [bx, bz]] = corte, largo = Math.hypot(bx - ax, bz - az) || 1;
+      const ox = -(bz - az) / largo * 0.2, oz = (bx - ax) / largo * 0.2;
+      v.push(ax+ox, y, az+oz, ax-ox, y, az-oz, bx+ox, y, bz+oz, bx+ox, y, bz+oz, ax-ox, y, az-oz, bx-ox, y, bz-oz);
+    }
+    gLinea.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  }
+  function cambiar() {
+    const m = +barra.value;
+    meta = 0.1 + m;
+    document.getElementById("metros").textContent = (m > 0 ? "+" : "") + m.toFixed(1).replace(".", ",") + " m";
+    estado.textContent = m <= 0.4 ? "río en su cauce" : m < 2 ? "el agua cubre las zonas bajas" : m < 3 ? "el agua entra al pueblo" : "casi todo bajo agua";
+  }
+  barra.oninput = cambiar;
+  document.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { barra.value = b.dataset.n; cambiar(); });
+  cambiar(); actual = meta;
+
+  function medir() {
+    const w = caja.clientWidth, h = caja.clientHeight;
+    if (!w || !h) return;
+    render.setSize(w, h); camara.aspect = w / h;
+    camara.fov = w < h ? 62 : 45; camara.updateProjectionMatrix();
+  }
+  addEventListener("resize", medir); medir();
+
+  render.setAnimationLoop(t => {
+    actual += (meta - actual) * 0.05;
+    const p = gAgua.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 0.3 + t * 0.0015) * Math.cos(p.getZ(i) * 0.25 + t * 0.001) * 0.08);
+    p.needsUpdate = true; gAgua.computeVertexNormals();
+    agua.position.y = actual;
+    if (Math.abs(actual - pintado) > 0.04) { pintado = actual; orilla(actual); }
+    botes.forEach(b => b.position.y = Math.max(actual, alturaSuelo(b.position.x, b.position.z)) + 0.25);
+    control.update(); render.render(escena, camara);
+  });
+} catch (e) {
+  console.error(e);
+  caja.insertAdjacentHTML("beforeend", "<p style='color:#000;padding:60px 14px'>Este teléfono no pudo cargar la maqueta 3D. Los datos reales siguen abajo.
