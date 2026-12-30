@@ -36,7 +36,7 @@ figure{margin:0 0 14px}figure img{width:100%;border-radius:8px;display:block}fig
 <body>
 <header>
   <h1>Herradura, Formosa: nivel del río Paraguay</h1>
-  <div style="display:inline-block;margin:6px 0;padding:6px 10px;border-radius:8px;background:#ffd84d;color:#111;font-weight:700">🕐 Página actualizada: <span id="sellofecha">30/12/2026 a las 11:55</span></div><br>
+  <div style="display:inline-block;margin:6px 0;padding:6px 10px;border-radius:8px;background:#ffd84d;color:#111;font-weight:700">🕐 Página actualizada: <span id="sellofecha">30/12/2026 a las 12:00</span></div><br>
   <small id="act"></small>
   <script>
   /* En GitHub Pages muestra solo la fecha y hora de la última publicación (hora de Argentina) */
@@ -266,6 +266,29 @@ function ver(satelite) {
     <li><a href="https://browser.dataspace.copernicus.eu/">Copernicus: imágenes satelitales recientes</a></li>
   </ul>
 </section>
+<div id="megusta" style="text-align:center;margin:18px 10px">
+  <p style="margin:0 0 8px">Dale me gusta si te sirve esta información</p>
+  <button id="like" type="button" aria-pressed="false" style="display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;border:2px solid #4fc3f7;background:transparent;color:inherit;font:inherit;cursor:pointer">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 7.9 6 8.4 6 9v10c0 1.1.9 2 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2z"/></svg>
+    <span id="liketxt">Me gusta</span> <b id="likes">…</b>
+  </button>
+</div>
+<script>
+(function(){
+  const API="https://abacus.jasoncameron.dev", KEY="/facu3fz-herradura/megusta", MEM="herradura-like";
+  const b=document.getElementById("like"), n=document.getElementById("likes"), t=document.getElementById("liketxt");
+  let dado=false, enviando=false;
+  try{dado=localStorage.getItem(MEM)==="1"}catch(e){}
+  function pintar(){b.style.background=dado?"#1565c0":"transparent";b.style.color=dado?"#fff":"inherit";b.setAttribute("aria-pressed",dado);t.textContent=dado?"¡Te gusta!":"Me gusta"}
+  function leer(){fetch(API+"/get"+KEY,{cache:"no-store"}).then(r=>{if(r.status===404)return{value:0};if(!r.ok)throw 0;return r.json()}).then(d=>{n.textContent=d.value.toLocaleString("es-AR")}).catch(()=>{n.textContent=""})}
+  b.onclick=()=>{
+    if(dado||enviando)return; enviando=true;
+    fetch(API+"/hit"+KEY,{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{dado=true;n.textContent=d.value.toLocaleString("es-AR");try{localStorage.setItem(MEM,"1")}catch(e){}pintar()})
+    .catch(()=>{t.textContent="No se pudo, probá de nuevo"}).finally(()=>{enviando=false});
+  };
+  pintar();leer();
+})();
+</script>
 <footer><small>Página vecinal, no oficial.</small></footer>
 
 <script>
